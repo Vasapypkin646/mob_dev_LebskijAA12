@@ -135,7 +135,7 @@ class TaskViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(2, viewModel.tasks.value.size)
-        assertEquals("Task 1 from API", viewModel.tasks.value[0].title)
+        assertEquals("Выбрать тему и подготовить план проекта", viewModel.tasks.value[0].title)
         assertNull(viewModel.errorMessage.value)
     }
 
@@ -159,7 +159,7 @@ class TaskViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(3, viewModel.tasks.value.size)
-        assertTrue(viewModel.tasks.value.any { it.title == "Page 2 Task" })
+        assertTrue(viewModel.tasks.value.any { it.id == 3 && it.title == "Настроить модели данных и DTO" })
     }
 
     @Test

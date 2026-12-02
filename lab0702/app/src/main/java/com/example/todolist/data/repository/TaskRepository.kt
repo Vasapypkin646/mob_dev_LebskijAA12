@@ -11,7 +11,8 @@ import java.io.IOException
 /**
  * Репозиторий для работы с задачами.
  * Объединяет локальный кеш (Room) и удалённое API (Retrofit), обеспечивая
- * пагинацию, кэширование с TTL (5 минут), повторные попытки (RetryPolicy) и синхронизацию.
+ * пагинацию, кэширование с TTL (5 минут), повторные попытки (RetryPolicy),
+ * локализацию задач на русский язык и синхронизацию.
  *
  * @property taskDao DAO для работы с локальной БД.
  * @property apiService Сервис Retrofit для сетевых запросов.
@@ -29,9 +30,59 @@ class TaskRepository(
 
         /** Максимальное количество попыток сетевого запроса при сбоях. */
         const val MAX_RETRY_ATTEMPTS = 3
+
+        private val RU_TITLES = mapOf(
+            1 to "Выбрать тему и подготовить план проекта",
+            2 to "Изучить документацию по Retrofit и OkHttp",
+            3 to "Настроить модели данных и DTO",
+            4 to "Проверить подключение к интернету в манифесте",
+            5 to "Реализовать локальное кеширование в Room",
+            6 to "Добавить обработку ошибок сети через Snackbar",
+            7 to "Настроить логирование HTTP-запросов",
+            8 to "Протестировать пагинацию списка задач",
+            9 to "Обновить зависимости в build.gradle.kts",
+            10 to "Добавить поддержку Pull-to-Refresh",
+            11 to "Проверить работу приложения в офлайн-режиме",
+            12 to "Реализовать повторные попытки при сбое сети",
+            13 to "Оптимизировать отображение карточек в LazyColumn",
+            14 to "Добавить индикатор синхронизации с сервером",
+            15 to "Написать модульные тесты для ViewModel",
+            16 to "Проверить сохранение состояния при повороте экрана",
+            17 to "Подготовить отчёт по лабораторной работе №7",
+            18 to "Проверить ответы на контрольные вопросы",
+            19 to "Сделать скриншот приложения на смартфоне",
+            20 to "Загрузить готовый проект в репозиторий GitHub",
+            21 to "Провести рефакторинг слоя Repository",
+            22 to "Добавить фильтрацию выполненных задач",
+            23 to "Проверить таймауты сетевого клиента",
+            24 to "Настроить TTL кеша на 5 минут",
+            25 to "Проверить работу диалога создания задачи",
+            26 to "Протестировать удаление задач на устройстве",
+            27 to "Убедиться в отсутствии утечек памяти",
+            28 to "Оформить KDoc-документацию для всех классов",
+            29 to "Проверить сборку Release-версии",
+            30 to "Подготовить проект к защите лабораторной",
+            31 to "Изучить работу корутин и Dispatcher.IO",
+            32 to "Проверить десериализацию JSON через Gson",
+            33 to "Добавить анимацию изменения состояния карточки",
+            34 to "Проверить отображение длинных заголовков",
+            35 to "Протестировать кнопку принудительного обновления",
+            36 to "Проверить очистку сообщений об ошибках",
+            37 to "Синхронизировать локальные изменения с API",
+            38 to "Проверить работу FAB-кнопки добавления",
+            39 to "Оформить README.md в едином стиле",
+            40 to "Выполнить финальную проверку на телефоне"
+        )
     }
 
     private var lastFetchTimestamp: Long = 0L
+
+    /**
+     * Преобразует заголовок задачи из API в локализованное название на русском языке.
+     */
+    private fun localizeTitle(id: Int, rawTitle: String): String {
+        return RU_TITLES[id] ?: "Сетевая задача №$id"
+    }
 
     /**
      * Получить реактивный поток всех задач из локального кеша Room.
@@ -75,7 +126,7 @@ class TaskRepository(
                 val tasks = taskDTOs.mapIndexed { index, dto ->
                     Task(
                         id = dto.id,
-                        title = dto.title,
+                        title = localizeTitle(dto.id, dto.title),
                         isCompleted = dto.completed,
                         userId = dto.userId,
                         createdAt = baseTime - (page - 1) * 1000L - index,
@@ -83,13 +134,7 @@ class TaskRepository(
                     )
                 }
 
-                if (page == 1 && forceRefresh) {
-                    // При полном обновлении первой страницы сохраняем локальные несинхронизированные задачи
-                    taskDao.insertAll(tasks)
-                } else {
-                    taskDao.insertAll(tasks)
-                }
-
+                taskDao.insertAll(tasks)
                 lastFetchTimestamp = System.currentTimeMillis()
                 return Result.success(tasks)
             } catch (e: IOException) {
@@ -129,7 +174,6 @@ class TaskRepository(
             val createdDto = apiService.createTask(
                 TaskDTO(title = draftTask.title, completed = false, userId = 1)
             )
-            // JSONPlaceholder возвращает id = 201 для новых записей; помечаем как синхронизированную
             val syncedTask = draftTask.copy(
                 id = if (createdDto.id > 0) createdDto.id else draftTask.id,
                 isSynced = true
